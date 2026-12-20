@@ -1,0 +1,28 @@
+# Test captures of real ext.to pages (large, machine-specific)
+saved/
+
+# Packaged extension artifacts
+*.crx
+*.pem
+*.zip
+
+# Secrets / local configuration
+.env
+.env.*
+
+# Logs and temp files
+*.log
+*.tmp
+*.swp
+*~
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / tooling
+.vscode/
+.idea/
+node_modules/
+__pycache__/

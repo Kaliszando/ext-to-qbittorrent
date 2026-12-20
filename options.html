@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EXT.to → qBittorrent — Settings</title>
+    <style>
+      @font-face {
+        font-family: "NV Legible Next";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/NV_Legible_Next-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "NV Legible Next";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("fonts/NV_Legible_Next-Bold.woff2") format("woff2");
+      }
+      :root { color-scheme: dark; }
+      *, *::before, *::after { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 20px 64px;
+        background: #0d1117;
+        color: #e6edf3;
+        font: 15px/1.55 "NV Legible Next", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { width: 100%; margin: 0 auto; }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 880px) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .panel { grid-column: 2; grid-row: 1; min-width: 0; }
+      .side {
+        grid-column: 3;
+        grid-row: 1;
+        position: sticky;
+        top: 32px;
+        width: 100%;
+        max-width: 380px;
+        justify-self: end;
+      }
+      h1 { font-size: 23px; margin: 0 0 4px; }
+      .hint { color: #8b949e; font-size: 14px; margin: 0 0 24px; }
+      a { color: #58a6ff; }
+      form { display: grid; gap: 16px; }
+      label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+      small { color: #8b949e; font-weight: 400; font-size: 13px; }
+      input, select {
+        width: 100%;
+        padding: 9px 10px;
+        background: #010409;
+        color: #e6edf3;
+        border: 1px solid #30363d;
+        border-radius: 7px;
+        font: 15px/1.4 "NV Legible Next", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      input:focus, select:focus { outline: 2px solid #1f6feb; outline-offset: -1px; }
+      label.check { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
+      label.check input { width: 16px; height: 16px; }
+      section.card {
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+        border: 1px solid #30363d;
+        border-radius: 9px;
+        background: #11161d;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .card-head button { flex: 0 0 auto; }
+      section.card h2 { margin: 0; font-size: 18px; }
+      section.card .sub { margin: 3px 0 0; color: #8b949e; font-size: 13px; }
+      .row { display: grid; gap: 16px; align-items: end; }
+      .row.main { grid-template-columns: minmax(0, 1.5fr) 110px minmax(0, 1.5fr); }
+      .row.main > label { min-width: 0; }
+      .row.extra { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+      .row.footer { grid-template-columns: 1fr auto; align-items: center; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+      button {
+        padding: 9px 16px;
+        border: 1px solid #30363d;
+        border-radius: 7px;
+        background: #21262d;
+        color: #e6edf3;
+        font-family: inherit;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      button.primary { background: #238636; border-color: #238636; color: #fff; }
+      button:hover { filter: brightness(1.12); }
+      button:disabled { opacity: .6; cursor: default; }
+      .out {
+        margin: 0;
+        padding: 12px;
+        background: #010409;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        font: 14px/1.55 "NV Legible Next", "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: calc(100vh - 64px);
+        overflow: auto;
+      }
+      .out:empty::before { content: "Test results appear here."; color: #8b949e; }
+      .out.ok { border-color: #238636; }
+      .out.err { border-color: #f85149; color: #ffa198; }
+      @media (max-width: 1300px) {
+        .layout { grid-template-columns: minmax(0, 880px); justify-content: center; }
+        .panel { grid-column: 1; }
+        .side {
+          grid-column: 1;
+          grid-row: 2;
+          position: static;
+          max-width: none;
+          justify-self: stretch;
+        }
+        .out { max-height: none; }
+      }
+      @media (max-width: 640px) {
+        .row.main, .row.footer { grid-template-columns: 1fr; }
+        .card-head { flex-direction: column; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="layout">
+        <div class="panel">
+      <h1>EXT.to → qBittorrent</h1>
+      <p class="hint">
+        Settings are stored only in this browser (chrome.storage.local). The
+        extension talks to the qBittorrent, Radarr and Sonarr URLs below and
+        nothing else.
+      </p>
+
+      <form id="form">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>qBittorrent</h2>
+              <p class="sub">
+                API key: <a id="qbApiLink" href="http://192.168.68.60:8080/" target="_blank" rel="noopener noreferrer">Open qBittorrent WebUI</a>
+                → Options → WebUI → API key.
+              </p>
+            </div>
+            <button id="test" type="button">Test qBittorrent</button>
+          </div>
+          <div class="row main">
+            <label>
+              WebUI URL
+              <input id="qbUrl" type="url" placeholder="http://192.168.68.60" required />
+            </label>
+            <label>
+              Port
+              <input id="qbPort" type="text" inputmode="numeric" placeholder="8080" />
+            </label>
+            <label>
+              API key
+              <input id="qbApiKey" type="password" autocomplete="off" placeholder="qbt_…" />
+            </label>
+          </div>
+          <div class="row extra">
+            <label class="check">
+              <input id="startPaused" type="checkbox" />
+              Add torrents stopped/paused
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Radarr (movies)</h2>
+              <p class="sub">
+                API key: <a id="radarrApiLink" href="http://192.168.68.60:7878/settings/general" target="_blank" rel="noopener noreferrer">Open Radarr → Settings → General</a>
+                → Security → API Key. Movies are added monitored with minimum
+                availability <code>released</code>.
+              </p>
+            </div>
+            <button id="testRadarr" type="button">Test Radarr</button>
+          </div>
+          <div class="row main">
+            <label>
+              Radarr URL
+              <input id="radarrUrl" type="url" placeholder="http://192.168.68.60" />
+            </label>
+            <label>
+              Port
+              <input id="radarrPort" type="text" inputmode="numeric" placeholder="7878" />
+            </label>
+            <label>
+              API key
+              <input id="radarrApiKey" type="password" autocomplete="off" placeholder="paste API key" />
+            </label>
+          </div>
+          <div class="row extra">
+            <label>
+              Quality profile
+              <select id="radarrQualityProfileId">
+                <option value="">Test Radarr to load profiles</option>
+              </select>
+            </label>
+            <label>
+              Root folder
+              <select id="radarrRootFolder">
+                <option value="">Test Radarr to load root folders</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Sonarr (series &amp; anime)</h2>
+              <p class="sub">
+                API key: <a id="sonarrApiLink" href="http://192.168.68.60:8989/settings/general" target="_blank" rel="noopener noreferrer">Open Sonarr → Settings → General</a>
+                → Security → API Key. Series are added monitored (type
+                <code>standard</code> or <code>anime</code> for anime TV).
+                Anime movies go to Radarr.
+              </p>
+            </div>
+            <button id="testSonarr" type="button">Test Sonarr</button>
+          </div>
+          <div class="row main">
+            <label>
+              Sonarr URL
+              <input id="sonarrUrl" type="url" placeholder="http://192.168.68.60" />
+            </label>
+            <label>
+              Port
+              <input id="sonarrPort" type="text" inputmode="numeric" placeholder="8989" />
+            </label>
+            <label>
+              API key
+              <input id="sonarrApiKey" type="password" autocomplete="off" placeholder="paste API key" />
+            </label>
+          </div>
+          <div class="row extra">
+            <label>
+              Quality profile
+              <select id="sonarrQualityProfileId">
+                <option value="">Test Sonarr to load profiles</option>
+              </select>
+            </label>
+            <label>
+              Series root folder
+              <select id="sonarrSeriesRootFolder">
+                <option value="">Test Sonarr to load root folders</option>
+              </select>
+            </label>
+            <label>
+              Anime root folder
+              <select id="sonarrAnimeRootFolder">
+                <option value="">Test Sonarr to load root folders</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="row footer">
+            <div>
+              <label class="check">
+                <input id="searchAfterAdd" type="checkbox" />
+                Search immediately for releases after adding to Sonarr/Radarr
+              </label>
+              <p class="sub">
+                Off by default: titles are monitored, but no release is grabbed on add.
+              </p>
+            </div>
+            <div class="actions">
+              <button class="primary" type="submit">Save</button>
+            </div>
+          </div>
+        </section>
+      </form>
+
+        </div>
+        <aside class="side">
+          <pre id="out" class="out"></pre>
+        </aside>
+      </div>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
