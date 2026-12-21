@@ -77,14 +77,14 @@ Other verified markup (useful for milestones 4/5/6/8):
   "Trailer Park Boys Season 1-12 + Movies + Spinoffs" (`…-9388344/`), which is
   *not* a TV show/season page.
 
-## Findings (2026-12-19, saved pages — `../../../extto structure/`)
+## Findings (2026-12-19, saved pages — `structure/`)
 
-Seven real ext.to pages (`movie.html`, `movie details.html`, `sereies by id.html`,
-`series details.html`, `anime.html`, `anime series overview.html`,
-`anime specific torrent.html` + `_files/main.min.js`) were inspected:
+Seven real ext.to pages (`movie-list.html`, `movie-detail.html`, `series-search.html`,
+`series-detail.html`, `anime-show.html`, `anime-episode-overview.html`,
+`anime-torrent-detail.html` + `movie-list_files/main.min.js`) were inspected:
 
-- **Torrent detail page** (`…-<numeric id>/`, e.g. `movie details.html`,
-  `series details.html`, `anime specific torrent.html`, packs): one
+- **Torrent detail page** (`…-<numeric id>/`, e.g. `movie-detail.html`,
+  `series-detail.html`, `anime-torrent-detail.html`, packs): one
   `a.btn.btn-primary.detail-magnet-link.download-btn-magnet[data-id]`; has
   `window.pageToken` and `<meta name="csrf-token">`, no `searchPageToken`.
   `main.min.js` handler `handleTorrentDownload(btn, 'magnet')` sends exactly
@@ -101,7 +101,7 @@ Seven real ext.to pages (`movie.html`, `movie details.html`, `sereies by id.html
   `timestamp`, `hmac` (same sha256 format with `searchPageToken`), `sessid` to
   `/ajax/getSearchMagnet.php`. Counts in the saves: movie page 25 rows, IMDb
   search 50 rows, episode overview 12 rows.
-- **Show pages** (`…-s<showId>/`, e.g. `anime.html`): no magnet buttons at all,
+- **Show pages** (`…-s<showId>/`, e.g. `anime-show.html`): no magnet buttons at all,
   only season links `?s=1`/`?s=2` and episode links `?s=2&e=1`. Adding a
   show/episode requires visiting the episode page (or future per-element
   buttons, milestone 5/8).
@@ -250,12 +250,12 @@ pending user-entered keys.
 
 | Page | Page-level ID source | Value in saved page |
 |---|---|---|
-| movie metadata `-m<id>/` (`movie.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt21357150` |
-| movie torrent detail (`movie details.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt21357150` |
-| series/season-pack detail (`series details.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt0290988` |
-| anime show `-s<id>/` (`anime.html`) | `.ratingsBlock a[href*="imdb.com/title/tt"]` + `a[href*="themoviedb.org/tv/"]` | `tt22248376`, TMDB TV `209867` |
+| movie metadata `-m<id>/` (`movie-list.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt21357150` |
+| movie torrent detail (`movie-detail.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt21357150` |
+| series/season-pack detail (`series-detail.html`) | `.detail-page-info-list a[href*="imdb.com/title/tt"]` | `tt0290988` |
+| anime show `-s<id>/` (`anime-show.html`) | `.ratingsBlock a[href*="imdb.com/title/tt"]` + `a[href*="themoviedb.org/tv/"]` | `tt22248376`, TMDB TV `209867` |
 | anime episode overview `?s=&e=` | `.ratingsBlock` links (same as show) | `tt22248376`, TMDB TV `209867` |
-| anime torrent detail (`anime specific torrent.html`) | `.detail-page-info-list` IMDb link | `tt22248376` |
+| anime torrent detail (`anime-torrent-detail.html`) | `.detail-page-info-list` IMDb link | `tt22248376` |
 | IMDb search `/browse/?…&imdb_id=tt…` | URL query `imdb_id=`; each row badge `a[href*="imdb_id=tt"]` | `tt0290988` |
 
 - No TVDB IDs appear in any saved page; TMDB links appear only on show /
@@ -263,14 +263,14 @@ pending user-entered keys.
   the primary key; TMDB TV is a secondary key for Sonarr; title + year is the
   last-resort fallback.
 - **Do not global-search `imdb_id=` links**: related rows on a detail page can
-  point at other titles (`series details.html` has a South Park row
+  point at other titles (`series-detail.html` has a South Park row
   `tt0121955` while the page is Trailer Park Boys `tt0290988`). Extract from
   the page-level containers above; for an inline row button check the closest
   `tr` badge first, then fall back to page-level.
 - Anime show/overview pages also carry JSON-LD `TVSeries` (`name`,
   `datePublished`); movie metadata pages carry JSON-LD `Movie` (`name`,
   `datePublished`). Detail pages only have breadcrumb JSON-LD.
-- `movie details.html` is a torrent detail page; the page URL ends `-<id>/`,
+- `movie-detail.html` is a torrent detail page; the page URL ends `-<id>/`,
   and the page-level IMDb link is inside `.detail-page-info-list`.
 
 ### Routing

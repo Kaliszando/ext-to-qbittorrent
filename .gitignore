@@ -1,5 +1,6 @@
 # Test captures of real ext.to pages (large, machine-specific)
 saved/
+structure/
 
 # Packaged extension artifacts
 *.crx
