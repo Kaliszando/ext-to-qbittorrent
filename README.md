@@ -1,20 +1,21 @@
-# ext.to to qBittorrent Chromium plugin
+# Extremio — ext.to + Stremio to qBittorrent
 
-Chromium extension for `ext.to`.
+Chromium extension for `ext.to` and the Stremio web app (`web.stremio.com`).
 
-Sends magnet links to qBittorrent.
-Adds movies and series to Radarr and Sonarr.
+Sends torrent magnet links to qBittorrent and adds movies and series to Radarr
+and Sonarr. Both sites share the same settings and library folders.
 
 Built for a small self-hosted setup. No build step, no dependencies.
 
 ## Features
 
-- Quick button next to every magnet on ext.to
-- Category picker with pre-selected category when possible
+- Quick button next to torrents on ext.to and Stremio stream rows
+- Category picker with a pre-selected category when possible
 - Green checkmark when a torrent is already in qBittorrent
 - Inline add + monitor for Radarr and Sonarr
-- Floating panel for all torrents on a page
-- Manual paste field for missing magnets
+- Same Radarr/Sonarr config and anime folder for both sites
+- Floating panel with page torrents and a manual magnet field
+- Stremio support is torrent-only; trailers and HTTP/debrid streams are ignored
 
 ## Install
 
@@ -40,7 +41,7 @@ You can reopen it from the toolbar icon or the gear in the page dialog.
 API keys must be created in the service settings first.
 Each section has a link that opens the right settings page.
 
-## Use
+## Use on ext.to
 
 - On any `ext.to` page, click the button next to a magnet.
 - The dialog opens with that torrent only.
@@ -51,18 +52,40 @@ Each section has a link that opens the right settings page.
 Detail pages also have a bigger **qBittorrent** button next to the main magnet.
 Related torrents at the bottom of detail pages get their own small buttons.
 
-The floating button in the bottom-right corner opens all magnets on the page.
-Use it on pages without magnet buttons, or paste a magnet manually.
+## Use on Stremio
 
-If the page has a known movie or series, the dialog shows an **Add & monitor** button.
-It adds the title to Radarr or Sonarr using the IDs scraped from the page.
-Existing items are not changed.
+- Open a movie or series on `web.stremio.com`.
+- Torrent streams in the stream list get a small **qB** button.
+- The button uses the torrent name shown in Stremio as the magnet name.
+- Click it, pick a category and press **Add**.
+- Only streams with a torrent info-hash get a button.
+- While a video is playing, the floating button is hidden and a **qB** button
+  appears in the player's bottom controls, just left of picture-in-picture.
+  It opens the panel with the playing torrent ready to add.
+- Outside the player, the floating button lists torrents on the current page
+  and accepts a pasted magnet.
+
+On detail pages and in the player dialog it also offers **Add & monitor** in
+Radarr or Sonarr. It uses the same configured URLs, quality profiles and root
+folders as ext.to.
+Anime series are detected automatically and go to the Sonarr anime type/folder;
+standard series go to the series folder.
+
+## Common
+
+The floating button in the bottom-right corner opens all torrents on the page.
+Use it on pages without inline buttons, or paste a magnet manually.
+
+If the page has a known movie or series, the dialog shows an **Add & monitor**
+button. It adds the title to Radarr or Sonarr using the page IDs and existing
+settings. Existing items are not changed.
 
 ## Notes
 
 - Unpacked extension, meant for personal use.
 - API keys are stored locally in the browser profile.
 - Needs network access to your qBittorrent, Radarr and Sonarr.
+- Stremio metadata (title, year, IDs, anime detection) is read from Cinemeta.
 - The UI uses a bundled open-source font; no external resources are loaded.
 
 ## Disclaimer

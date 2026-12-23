@@ -1,4 +1,4 @@
-/* EXT.to → qBittorrent — options page.
+/* Extremio — options page.
  *
  * DEFAULTS mirrors the object in background.js (no build step, so it is
  * duplicated on purpose — keep the two in sync).

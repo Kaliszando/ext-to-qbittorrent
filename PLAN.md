@@ -1,8 +1,8 @@
-# EXT.to → qBittorrent — plan
+# Extremio — ext.to + Stremio → qBittorrent — plan
 
 ## Goal
 
-A small Chromium (Manifest V3) extension dedicated to `ext.to` that:
+A small Chromium (Manifest V3) extension for `ext.to` and Stremio web that:
 
 1. sends a torrent magnet directly to qBittorrent,
 2. lets the user choose the qBittorrent category before sending,
@@ -114,19 +114,52 @@ Seven real ext.to pages (`movie-list.html`, `movie-detail.html`, `series-search.
 ## Architecture
 
 ```
-ext.to page
-  └─ content.js                     (isolated world, shadow DOM + adoptedStyleSheets)
-       ├─ extracts magnet(s) and page hints
-       ├─ renders one floating button + dialog
-       └─ chrome.runtime.sendMessage()
-             └─ background.js (service worker)
-                  ├─ reads settings from chrome.storage.local
-                  ├─ qBittorrent Web API v2
-                  └─ later: Sonarr API v3 / Radarr API v3
-  └─ options.html / options.js      (settings, connection test)
+ext.to page                         Stremio web page
+  └─ content.js                       └─ stremio.js
+       │                                    │
+       └──────────┬─────────────────────────┘
+                  │ chrome.runtime.sendMessage()
+                  ▼
+             background.js (service worker)
+               ├─ reads settings from chrome.storage.local (shared)
+               ├─ qBittorrent Web API v2
+               ├─ Radarr / Sonarr API v3 (same profiles + root folders)
+               └─ Cinemeta metadata (stremio:meta)
+  options.html / options.js (shared settings, connection tests)
 ```
 
 No build step, no external libraries. Load the folder unpacked in Chrome.
+
+## Stremio web support (implemented)
+
+- Added `stremio.js` content script for `https://web.stremio.com/*` in the
+  same extension, so qB/Radarr/Sonarr settings and category storage are shared.
+- Detail routes identify type/title/video: `#/detail/movie/tt…/tt…` and
+  `#/detail/series/tt…/tt…%3AS%3AE`.
+- Torrent rows under `section[aria-label="Streams"]` encode a zlib+base64 JSON
+  stream object in their `#/player/...` href. Decoded `infoHash`, `announce`,
+  `description`, `behaviorHints.filename`, `fileIdx`; only streams with a
+  40-hex `infoHash` get a button (torrents only; YouTube/HTTP/debrid ignored).
+- Magnet `dn` uses the torrent name displayed in Stremio (description first
+  line, then filename without media extension) so qBittorrent has a readable
+  name even when metadata resolution is slow or unavailable.
+- Category preselection uses the same aliases and `lastCategory` key; anime
+  metadata from Cinemeta (Animation + country Japan) maps to qB category
+  `anime` and Sonarr `seriesType: anime` + configured anime root, with no
+  manual checkbox. For series the selected category picks the folder/type:
+  `series` -> series root, `anime` -> anime root. Anime movies stay in Radarr
+  `/data/movies`; ordinary series use `/data/series`.
+- Reuses existing `arr:add` (monitored, ID confirmation, search-after-add off)
+  and `qb:*` messages. Floating panel supports stream list + manual magnet.
+- In the Stremio player view the floating button is hidden; a matching **qB**
+  control-bar button sits left of picture-in-picture (inside Stremio's own
+  control bar) and opens the panel for the playing torrent. The player route's
+  trailing title segments are parsed so Radarr/Sonarr add is available there
+  too; the popup shares the ext.to layout/styles.
+
+Milestones: (Stremio 1 scaffold/route/decode, 2 inline qB + categories, 3
+Radarr/Sonarr via Cinemeta + automatic anime folder, 4 docs/tests) — implemented
+in version `0.4.0`; live browser/qB/Arr checks still need extension reload + keys.
 
 ## qBittorrent transport
 

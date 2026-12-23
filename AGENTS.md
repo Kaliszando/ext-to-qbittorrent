@@ -1,4 +1,4 @@
-# AGENTS.md — `plugin/` (ext.to → qBittorrent extension)
+# AGENTS.md — `plugin/` (Extremio: ext.to + Stremio → qBittorrent extension)
 
 - **Do not modify anything in this directory unless the user's current request
   is explicitly about this extension.** Other tasks in this workspace (Sonarr,
@@ -21,9 +21,10 @@
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | MV3 manifest; content script only on `ext.to`; version `0.3.2` |
-| `background.js` | service worker; qBittorrent Web API + Radarr/Sonarr API v3; API keys never touch the page |
-| `content.js` | shadow-DOM button + draggable dialog, magnet extraction, inline buttons, green ✓ hash cache, external ID detection, Radarr/Sonarr add block |
+| `manifest.json` | MV3 manifest; content scripts on `ext.to` and `https://web.stremio.com/*`; version `0.4.0` |
+| `background.js` | service worker; qBittorrent Web API + Radarr/Sonarr API v3 + Cinemeta metadata for Stremio; API keys never touch the page |
+| `content.js` | ext.to: shadow-DOM button + draggable dialog, magnet extraction, inline buttons, green ✓ hash cache, external ID detection, Radarr/Sonarr add block |
+| `stremio.js` | Stremio web: player-href payload decode, torrent-only inline qB buttons, floating panel, shared category config, Radarr/Sonarr add via Cinemeta IDs |
 | `options.html` / `options.js` | horizontal qBittorrent/Radarr/Sonarr rows (URL, port, API key, key links), profile/root selects, test buttons |
 | `fonts/` | bundled **NV Legible Next** (Regular + Bold WOFF2, Atkinson Hyperlegible Next variant with plain zero) + `OFL.txt` |
 | `PLAN.md` | roadmap, design notes, verified selectors, ID sources |
@@ -138,6 +139,57 @@ Page-level only; related rows can belong to other titles.
 No TVDB IDs appear in saved pages; TMDB TV only on show/overview. JSON-LD
 `Movie` on movie metadata pages; detail pages only breadcrumb JSON-LD.
 
+## Stremio web (`stremio.js`, `structure/stremio-structure/`)
+
+- Stremio web is a React SPA at `https://web.stremio.com/`. Detail routes:
+  `#/detail/movie/tt…/tt…` and `#/detail/series/tt…/tt…%3AS%3AE`.
+  `stremio.js` watches `hashchange`/`popstate`, a MutationObserver and a
+  800 ms fallback interval; route changes reset title/library state.
+- Stream rows are `section[aria-label="Streams"] a[href*="/player/"]`
+  (fallback: `a.stream-*[href*="/player/"]`). Torrent streams are anchors whose
+  player segment is URL-encoded base64 of zlib-compressed JSON:
+  `infoHash`, `fileIdx`, `announce`, `name`, `description`,
+  `behaviorHints.filename`. Decode with `DecompressionStream("deflate")`
+  (fallback `deflate-raw`), trying URL-safe base64, literal `/` in base64,
+  and double-encoded segments; fall back to the matching stream anchor or
+  last clicked stream link. YouTube trailer payloads have `ytId` and no
+  `infoHash`; only 40-hex `infoHash` streams get buttons (torrents only).
+- Magnet is built locally from `infoHash`, `announce` trackers, and `dn` =
+  torrent name shown in Stremio: first non-empty line of `description` (before
+  the seeder/size line), falling back to `behaviorHints.filename` (media
+  extension stripped). This keeps a readable name in qBittorrent when it
+  cannot resolve metadata itself.
+- Inline button is an absolutely positioned shadow-DOM custom element inside
+  the row anchor (`anchor.style` gets `position:relative` and extra
+  `padding-right`). It stops pointer/keyboard/click propagation so Stremio
+  does not navigate to `#/player/...`. Green ✓ uses the same `qb:hashes`
+  lookup; no per-stream network request.
+- Category logic is identical to ext.to (`lastCategory` storage key,
+  `CATEGORY_ALIASES` for `movies`/`series`/`anime`). Anime series and anime
+  movies are detected automatically through Cinemeta (`genre` Animation +
+  `country` Japan); no manual checkbox. For series, the selected category
+  decides the Sonarr target: `anime` -> Sonarr `anime` +
+  `sonarrAnimeRootFolder`, `series` -> standard series +
+  `sonarrSeriesRootFolder`; otherwise metadata detection applies. Anime movies
+  stay Radarr `/data/movies`.
+- Cinemeta lookup goes through `background.js` message `stremio:meta`
+  (`mediaType`, `id`) → `https://v3-cinemeta.strem.io/meta/{type}/{imdb}.json`,
+  returns `imdbId`, `tvdbId`, `tmdbId`, `name`, `year`, `genres`,
+  `countries`, `type`; cached in worker memory 6 h. `arr:add` is reused
+  unchanged (monitored, lookup ID confirmation, search off unless configured).
+- Debug hook in isolated world: `__stremio2qb.dump()`, `__stremio2qb.scan()`,
+  `__stremio2qb.route()`, `__ext2qb` remains the ext.to hook.
+- Player view (`#/player/<encoded>/...`): the floating button is hidden, and a
+  `stremio2qb-player` shadow-DOM **qB** button is inserted into Stremio's
+  `[class*="control-bar-buttons-menu-container-"]` before its first native
+  child (the PiP button when supported). It copies the existing
+  `inline-button-*` class so Stremio's control-bar CSS/responsive menu keeps it
+  visible. Clicking decodes the current player payload and opens the panel with
+  the playing torrent; non-torrent streams open the panel with paste fallback.
+  Trailing player route segments (`/type/id/videoId`) are parsed as the title
+  route, so the same Radarr/Sonarr add block as ext.to appears in the player
+  popup too. The popup layout/styles match the ext.to dialog.
+
 ## Debug hook
 
 `ext.to` is behind Cloudflare and cannot be fetched from the dev machine.
@@ -145,9 +197,10 @@ No TVDB IDs appear in saved pages; TMDB TV only on show/overview. JSON-LD
 - **No console**: dialog → **Copy page info (for debugging)** copies JSON (or
   dumps into magnet textarea if clipboard blocked).
 - **Console** (isolated world only): DevTools → console context dropdown →
-  **EXT.to → qBittorrent** → `__ext2qb.dump()`,
-  `await __ext2qb.magnet(<id>)`, `__ext2qb.libraryHint()`, or `ext2qb.dump()`.
-  Debug dump includes `qbHashes` (count) and `hashCacheSize`.
+  **Extremio — ext.to + Stremio → qBittorrent** → `__ext2qb.dump()` (ext.to)
+  or `__stremio2qb.dump()` (Stremio); e.g. `await __ext2qb.magnet(<id>)`,
+  `__ext2qb.libraryHint()`. Debug dump includes `qbHashes` (count) and
+  `hashCacheSize` (ext.to).
 
 ## Troubleshooting
 

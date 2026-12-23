@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "EXT.to → qBittorrent",
-  "version": "0.3.2",
-  "description": "Send magnets from ext.to to qBittorrent with categories, and add movies/series to Radarr/Sonarr.",
+  "name": "Extremio — ext.to + Stremio → qBittorrent",
+  "version": "0.4.0",
+  "description": "Send magnets from ext.to and Stremio to qBittorrent with categories, and add movies/series to Radarr/Sonarr.",
   "permissions": ["storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "EXT.to → qBittorrent settings"
+    "default_title": "Extremio settings"
   },
   "options_ui": {
     "page": "options.html",
@@ -20,12 +20,17 @@
       "matches": ["*://ext.to/*", "*://*.ext.to/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://web.stremio.com/*"],
+      "js": ["stremio.js"],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": ["fonts/NV_Legible_Next-Regular.woff2", "fonts/NV_Legible_Next-Bold.woff2"],
-      "matches": ["*://ext.to/*", "*://*.ext.to/*"]
+      "matches": ["*://ext.to/*", "*://*.ext.to/*", "https://web.stremio.com/*"]
     }
   ]
 }

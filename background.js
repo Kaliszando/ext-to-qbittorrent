@@ -1,5 +1,6 @@
-/* EXT.to → qBittorrent: background service worker.
- * Handles qBittorrent Web API v2 calls and keeps credentials out of the page.
+/* Extremio — background service worker.
+ * Handles qBittorrent Web API v2 calls, Radarr/Sonarr API v3 calls, and
+ * Cinemeta metadata lookup for Stremio. Credentials stay out of the page.
  */
 
 const DEFAULTS = Object.freeze({
@@ -297,7 +298,7 @@ async function addMovieToRadarr(settings, message) {
   const imdb = normalizeImdbId(ids.imdb);
   const tmdbId = positiveNumber(ids.tmdb);
   if (!imdb && !tmdbId) {
-    throw new Error("No confirmed IMDb or TMDB ID on this page — not added.");
+    throw new Error("No confirmed IMDb or TMDB ID was provided — not added.");
   }
 
   const profileId = positiveNumber(settings.radarrQualityProfileId);
@@ -401,7 +402,7 @@ async function addSeriesToSonarr(settings, message) {
   const tmdbId = positiveNumber(ids.tmdb);
   const tvdbId = positiveNumber(ids.tvdb);
   if (!imdb && !tmdbId && !tvdbId) {
-    throw new Error("No confirmed IMDb, TMDB or TVDB ID on this page — not added.");
+    throw new Error("No confirmed IMDb, TMDB or TVDB ID was provided — not added.");
   }
 
   const anime = message?.kind === "anime" || Boolean(message?.anime);
@@ -521,6 +522,93 @@ async function addSeriesToSonarr(settings, message) {
   };
 }
 
+/* ------------------------------------------------------------------ *
+ * Stremio metadata (Cinemeta)
+ *
+ * The Stremio detail route carries the IMDb ID. Cinemeta supplies the
+ * title/year plus TMDB/TVDB IDs and the genre/country needed to route
+ * anime series to the Sonarr anime root. Cached in memory per worker.
+ * ------------------------------------------------------------------ */
+
+const STREMIO_META_TTL_MS = 6 * 60 * 60 * 1000;
+const stremioMetaCache = new Map();
+
+async function fetchStremioMeta(message) {
+  const mediaType =
+    message?.mediaType === "movie" ? "movie" : message?.mediaType === "series" ? "series" : "";
+  const imdb = normalizeImdbId(message?.id);
+  if (!mediaType || !imdb) {
+    throw new Error("Unsupported Stremio metadata ID.");
+  }
+  const cacheKey = `${mediaType}:${imdb}`;
+  const cached = stremioMetaCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < STREMIO_META_TTL_MS) {
+    return cached.meta;
+  }
+
+  let signal;
+  try {
+    if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+      signal = AbortSignal.timeout(15000);
+    }
+  } catch {
+    /* ignore */
+  }
+  let response;
+  try {
+    response = await fetch(
+      `https://v3-cinemeta.strem.io/meta/${mediaType}/${encodeURIComponent(imdb)}.json`,
+      { signal, cache: "no-store" }
+    );
+  } catch (error) {
+    throw new Error(`Cinemeta request failed: ${error?.message || error}`);
+  }
+  if (!response.ok) {
+    throw new Error(`Cinemeta HTTP ${response.status} for ${imdb}.`);
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("Cinemeta returned invalid JSON.");
+  }
+  const raw = data?.meta;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Cinemeta returned no metadata.");
+  }
+  const responseImdb = normalizeImdbId(raw.imdb_id) || normalizeImdbId(raw.id);
+  if (responseImdb && responseImdb !== imdb) {
+    throw new Error(`Cinemeta ID mismatch (${imdb} vs ${responseImdb}).`);
+  }
+
+  const yearMatch = /^\s*(\d{4})/.exec(String(raw.year || raw.releaseInfo || raw.released || ""));
+  const genres = Array.isArray(raw.genres)
+    ? raw.genres
+    : Array.isArray(raw.genre)
+      ? raw.genre
+      : [];
+  const meta = {
+    imdbId: imdb,
+    tvdbId: positiveNumber(raw.tvdb_id) ? String(positiveNumber(raw.tvdb_id)) : "",
+    tmdbId: positiveNumber(raw.moviedb_id) ? String(positiveNumber(raw.moviedb_id)) : "",
+    name: String(raw.name || "").trim(),
+    year: yearMatch ? yearMatch[1] : "",
+    genres: genres.map((value) => String(value || "").trim()).filter(Boolean),
+    countries: String(raw.country || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+    type: raw.type === "movie" || raw.type === "series" ? raw.type : mediaType
+  };
+
+  stremioMetaCache.set(cacheKey, { at: Date.now(), meta });
+  if (stremioMetaCache.size > 100) {
+    const oldest = stremioMetaCache.keys().next().value;
+    stremioMetaCache.delete(oldest);
+  }
+  return meta;
+}
+
 function publicSettings(settings) {
   const hasRadarrKey = Boolean(String(settings.radarrApiKey || "").trim());
   const hasSonarrKey = Boolean(String(settings.sonarrApiKey || "").trim());
@@ -552,6 +640,10 @@ async function handleMessage(message) {
 
   if (type === "settings:get") {
     return { settings: publicSettings(stored) };
+  }
+
+  if (type === "stremio:meta") {
+    return { meta: await fetchStremioMeta(message) };
   }
 
   if (type === "open-options") {
