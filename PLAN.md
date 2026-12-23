@@ -141,8 +141,10 @@ No build step, no external libraries. Load the folder unpacked in Chrome.
   `description`, `behaviorHints.filename`, `fileIdx`; only streams with a
   40-hex `infoHash` get a button (torrents only; YouTube/HTTP/debrid ignored).
 - Magnet `dn` uses the torrent name displayed in Stremio (description first
-  line, then filename without media extension) so qBittorrent has a readable
-  name even when metadata resolution is slow or unavailable.
+  line, then filename without media extension) and prepends the Cinemeta
+  movie/series title when it is missing from that name (`Title - torrent
+  name`), so qBittorrent does not show only generic names like
+  `Polskie filmy 44`.
 - Category preselection uses the same aliases and `lastCategory` key; anime
   metadata from Cinemeta (Animation + country Japan) maps to qB category
   `anime` and Sonarr `seriesType: anime` + configured anime root, with no

@@ -157,8 +157,11 @@ No TVDB IDs appear in saved pages; TMDB TV only on show/overview. JSON-LD
 - Magnet is built locally from `infoHash`, `announce` trackers, and `dn` =
   torrent name shown in Stremio: first non-empty line of `description` (before
   the seeder/size line), falling back to `behaviorHints.filename` (media
-  extension stripped). This keeps a readable name in qBittorrent when it
-  cannot resolve metadata itself.
+  extension stripped). When adding, the current movie/series title from
+  Cinemeta (or DOM) is prepended as `Title - torrent name` unless the torrent
+  name already contains that title (case/punctuation-insensitive); pasted
+  magnets are left unchanged. This keeps a readable title in qBittorrent when
+  the stream name is generic (e.g. `Polskie filmy 44`) or metadata is slow.
 - Inline button is an absolutely positioned shadow-DOM custom element inside
   the row anchor (`anchor.style` gets `position:relative` and extra
   `padding-right`). It stops pointer/keyboard/click propagation so Stremio

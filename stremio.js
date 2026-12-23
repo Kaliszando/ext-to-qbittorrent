@@ -137,6 +137,33 @@
     );
   }
 
+  function normalizeTitleForMatch(value) {
+    return String(value || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  }
+
+  function titleAlreadyInTorrentName(mediaTitle, torrentName) {
+    const wanted = normalizeTitleForMatch(mediaTitle);
+    const haystack = normalizeTitleForMatch(torrentName);
+    if (!wanted || !haystack) return false;
+    return ` ${haystack} `.includes(` ${wanted} `);
+  }
+
+  function magnetWithName(magnet, name) {
+    const value = String(magnet || "");
+    if (!value.startsWith("magnet:?")) return value;
+    const params = value
+      .slice("magnet:?".length)
+      .split("&")
+      .filter((part) => part && !/^dn=/i.test(part));
+    params.splice(params.length ? 1 : 0, 0, `dn=${encodeURIComponent(name)}`);
+    return `magnet:?${params.join("&")}`;
+  }
+
   /* ------------------------------------------------------------------ *
    * Stremio player payload decoding
    * ------------------------------------------------------------------ */
@@ -263,6 +290,7 @@
     const title = streamTorrentName(stream);
     return {
       magnet: buildMagnet(infoHash, title, stream.announce),
+      source: "stream",
       hash: infoHash,
       title,
       addon: addonLabel(stream),
@@ -1348,6 +1376,52 @@
     renderLibrary();
   }
 
+  function currentMediaTitle() {
+    const hint = state.libraryHint;
+    const candidates = [hint && hint.title, state.meta && state.meta.name, domMediaTitle()];
+    for (const candidate of candidates) {
+      const value = collapse(candidate);
+      if (value && !/^tt\d+$/i.test(value)) return value;
+    }
+    return "";
+  }
+
+  async function currentMediaTitleAsync() {
+    const known = currentMediaTitle();
+    if (known) return known;
+    const route = state.route;
+    if (route && /^tt\d{6,}$/i.test(route.metaId)) {
+      try {
+        const response = await send("stremio:meta", {
+          mediaType: route.type,
+          id: route.metaId
+        });
+        const value = collapse(response && response.ok && response.meta && response.meta.name);
+        if (value) return value;
+      } catch {
+        // Keep the original torrent name if metadata cannot be loaded.
+      }
+    }
+    return "";
+  }
+
+  function itemDisplayTitle(item, mediaTitle) {
+    const base = collapse(item && item.title);
+    if (!base) return "";
+    if (!item || item.source !== "stream") return base;
+    const media = collapse(mediaTitle);
+    if (!media || titleAlreadyInTorrentName(media, base)) return base;
+    return `${media} - ${base}`.slice(0, 300).trim();
+  }
+
+  function magnetForItem(item, mediaTitle) {
+    if (!item || !item.magnet) return "";
+    if (item.source !== "stream") return item.magnet;
+    const displayTitle = itemDisplayTitle(item, mediaTitle);
+    if (!displayTitle || displayTitle === collapse(item.title)) return item.magnet;
+    return magnetWithName(item.magnet, displayTitle);
+  }
+
   async function addItem(item, button) {
     if (state.busy) return;
     state.busy = true;
@@ -1357,7 +1431,9 @@
 
     try {
       button.textContent = "Adding…";
-      const response = await send("qb:add", { magnet: item.magnet, category: state.category });
+      const mediaTitle = await currentMediaTitleAsync();
+      const magnet = magnetForItem(item, mediaTitle);
+      const response = await send("qb:add", { magnet, category: state.category });
 
       if (response.ok) {
         const duplicate = Boolean(response.result && response.result.duplicate);
@@ -1410,6 +1486,7 @@
       return;
     }
     ui.list.innerHTML = "";
+    const mediaTitle = currentMediaTitle();
     for (const item of state.items) {
       const row = document.createElement("div");
       row.className = "item";
@@ -1417,8 +1494,8 @@
       const info = document.createElement("div");
       const name = document.createElement("div");
       name.className = "item-name";
-      name.textContent = item.title;
-      name.title = item.magnet;
+      name.textContent = itemDisplayTitle(item, mediaTitle);
+      name.title = magnetForItem(item, mediaTitle);
       const meta = document.createElement("div");
       meta.className = "item-meta";
       meta.textContent = [

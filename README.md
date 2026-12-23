@@ -56,7 +56,9 @@ Related torrents at the bottom of detail pages get their own small buttons.
 
 - Open a movie or series on `web.stremio.com`.
 - Torrent streams in the stream list get a small **qB** button.
-- The button uses the torrent name shown in Stremio as the magnet name.
+- The magnet name uses the torrent name shown in Stremio, with the movie or
+  series title prepended if it is missing (for example `Title - Polskie filmy
+  44`). Pasted magnets are unchanged.
 - Click it, pick a category and press **Add**.
 - Only streams with a torrent info-hash get a button.
 - While a video is playing, the floating button is hidden and a **qB** button
